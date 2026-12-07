@@ -114,3 +114,34 @@ test("each user's alerts go to that user's Telegram only", async () => {
   await scanner.scan();
   assert.deepEqual(sent.map((s) => [s.to, s.message.text.match(/🔔 (.+)$/)[1]]), [[['111'], 'שלי'], [['222'], 'של דני']]);
 });
+
+test('Ramat Gan: scanned only when a search wants it, first scan silent, alerts only to its searches', async () => {
+  const store = openDb(':memory:');
+  store.setSetting('sources', { yad2: { enabled: true }, telegram: { enabled: false }, facebook: { enabled: false } });
+  const sent = [];
+  const asked = [];
+  const rg = (id, price) => ({ ...yad2Listing(id, price), city: 'רמת גן', area: 'ramat_gan', neighborhood: 'רמת חן', street: 'הרא"ה', houseNumber: 10 });
+  let feed = { 5000: [yad2Listing('t1', 7000)], 8600: [rg('r1', 6000)] };
+  const scanner = new Scanner({
+    store, log: quietLog, extract: null,
+    notifier: { configured: () => true, send: async (message) => sent.push(message.text) },
+    fetchers: {
+      yad2: async (_s, { cities }) => (asked.push(cities.join(',')), cities.flatMap((c) => feed[c] ?? [])),
+      telegram: async () => ({ posts: [], errors: [] }), facebook: async () => [],
+    },
+  });
+  store.createSearch({ name: 'תל אביב', filters: {} });
+  await scanner.scan();
+  assert.equal(asked.at(-1), '5000');
+
+  store.createSearch({ name: 'רמת גן', filters: { areas: ['ramat_gan'] } });
+  await scanner.scan();
+  assert.equal(asked.at(-1), '5000,8600');
+  assert.equal(sent.length, 0, 'existing Ramat Gan listings are not announced');
+
+  feed = { 5000: [yad2Listing('t1', 7000)], 8600: [rg('r1', 6000), rg('r2', 6500)] };
+  await scanner.scan();
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /🔔 רמת גן$/);
+  assert.match(sent[0], /^🏠 \*3 חדרים · רמת חן, רמת גן\*/);
+});

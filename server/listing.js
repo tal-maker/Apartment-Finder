@@ -1,4 +1,4 @@
-import { findNeighborhood } from './neighborhoods.js';
+import { CITIES, cityOfArea, findNeighborhood } from './neighborhoods.js';
 import { parseRentalText } from './parse/text.js';
 
 // Turns a Facebook/Telegram post into a listing using the rule-based parser.
@@ -32,16 +32,18 @@ export function mergeExtraction(listing, extracted) {
     if (value != null) merged[key] = value;
   }
   if (extracted.neighborhood) {
-    const location = findNeighborhood(extracted.neighborhood);
+    const location = findNeighborhood(extracted.neighborhood, { city: merged.city === 'רמת גן' ? 'rg' : undefined });
     if (location) {
       merged.neighborhood = location.neighborhood;
       merged.area = location.area;
+      merged.city = CITIES[cityOfArea(location.area)].name;
     } else if (!merged.neighborhood) {
       merged.neighborhood = extracted.neighborhood;
     }
   }
-  if (extracted.isTelAviv === false) merged.city = 'other';
-  else if (extracted.isTelAviv === true) merged.city = 'תל אביב יפו';
+  // isTelAviv is false for another city; Ramat Gan, found by the rules, stays.
+  if (extracted.isTelAviv === false && merged.city !== 'רמת גן') merged.city = 'other';
+  else if (extracted.isTelAviv === true && !merged.city) merged.city = 'תל אביב יפו';
   return merged;
 }
 

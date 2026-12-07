@@ -1,3 +1,5 @@
+import { AREAS, cityOfArea } from './neighborhoods.js';
+
 // Decides whether a listing fits a saved search. Posts often leave things out, so a
 // filter on a field the listing doesn't state passes by default and the field is
 // reported in `unknown`; `strictUnknown` makes those listings fail instead.
@@ -41,6 +43,15 @@ export function normalizeFilters(input = {}) {
   return f;
 }
 
+const NEIGHBORHOOD_CITY = new Map(AREAS.flatMap((a) => a.neighborhoods.map((n) => [n.name, a.city])));
+
+// The cities a search covers: those of its areas and neighborhoods; Tel Aviv when it has none.
+export function searchCities(rawFilters) {
+  const f = normalizeFilters(rawFilters);
+  const cities = new Set([...f.areas.map(cityOfArea), ...f.neighborhoods.map((n) => NEIGHBORHOOD_CITY.get(n))].filter(Boolean));
+  return cities.size ? cities : new Set(['tlv']);
+}
+
 export function matchListing(listing, rawFilters, { today = new Date() } = {}) {
   const f = normalizeFilters(rawFilters);
   const failed = [];
@@ -53,6 +64,8 @@ export function matchListing(listing, rawFilters, { today = new Date() } = {}) {
 
   if (listing.userStatus === 'hidden') failed.push('hidden');
   if (listing.city === 'other') failed.push('city');
+  // Ramat Gan listings only reach searches that include Ramat Gan.
+  else if (listing.city === 'רמת גן' && !searchCities(f).has('rg')) failed.push('city');
   // Only offers count; an empty selection means whole-apartment rentals.
   const kinds = (f.kinds.length ? f.kinds : ['rent']).filter((k) => ['rent', 'roommate', 'sublet'].includes(k));
   if (!kinds.includes(listing.kind)) failed.push('kind');

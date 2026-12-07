@@ -2,7 +2,8 @@
 // saved searches and sends alerts (Telegram/WhatsApp) for new matches.
 import { config } from './config.js';
 import { fingerprint, mergeExtraction, textPostToListing } from './listing.js';
-import { matchListing } from './match.js';
+import { matchListing, searchCities } from './match.js';
+import { CITIES } from './neighborhoods.js';
 import { formatListingMessage } from './notify/notifier.js';
 import { extractWithLlm, llmEnabled } from './parse/llm.js';
 import { fetchYad2 } from './sources/yad2.js';
@@ -43,7 +44,7 @@ export function defaultFetchers() {
     };
   }
   return {
-    yad2: (_settings, { isKnown }) => fetchYad2({ isKnown }),
+    yad2: (_settings, { isKnown, cities }) => fetchYad2({ isKnown, cities }),
     telegram: (settings) => fetchTelegram(settings.chats),
     facebook: (settings) => fetchFacebook(settings.groups),
     ...Object.fromEntries(Object.keys(SITES).map((key) => [key, (settings) => fetchSite(key, settings.url)])),
@@ -93,6 +94,12 @@ export class Scanner {
     const settings = sourceSettings(this.store);
     const newListings = [];
     const baselineSources = new Set();
+    // Listings found by the first scan of a newly added city are recorded without alerts too.
+    const baselineIds = new Set();
+    const yad2Cities = this.#yad2Cities();
+    const newCities = new Set(
+      yad2Cities.map((code) => Object.values(CITIES).find((c) => c.yad2 === code)?.name).filter((name) => name && !this.store.countBySourceAndCity('yad2', name)),
+    );
 
     for (const source of SOURCE_ORDER) {
       const sourceConfig = settings[source];
@@ -104,7 +111,7 @@ export class Scanner {
       const runId = this.store.startRun(source);
       try {
         const isKnown = (id) => this.store.hasListing(id);
-        const result = await this.fetchers[source](sourceConfig, { isKnown });
+        const result = await this.fetchers[source](sourceConfig, { isKnown, cities: yad2Cities });
         const { items, errors } = Array.isArray(result) ? { items: result, errors: [] } : { items: result.posts, errors: result.errors ?? [] };
         let newCount = 0;
         for (const item of items) {
@@ -118,6 +125,7 @@ export class Scanner {
             newCount++;
             newListings.push(listing);
             if (firstScan && !config.notifyOnFirstScan) baselineSources.add(source);
+            else if (source === 'yad2' && newCities.has(listing.city) && !config.notifyOnFirstScan) baselineIds.add(listing.id);
           }
         }
         this.store.finishRun(runId, { ok: true, found: items.length, newCount, error: errors.length ? errors.join('; ') : null });
@@ -130,7 +138,7 @@ export class Scanner {
 
     // Map positions; address lookups continue in the background.
     this.geocoder?.locate(newListings)?.catch?.(() => {});
-    const alerts = this.#matchNew(newListings, baselineSources);
+    const alerts = this.#matchNew(newListings, baselineSources, baselineIds);
     await this.#sendAlerts(alerts);
     this.store.pruneOlderThan(config.keepDays);
     this.lastScanAt = new Date().toISOString();
@@ -194,7 +202,17 @@ export class Scanner {
     return changed;
   }
 
-  #matchNew(listings, baselineSources) {
+  // Yad2 city codes to scan: Tel Aviv always, other cities while an active search includes them.
+  #yad2Cities() {
+    const cities = new Set([config.yad2.city]);
+    for (const search of this.store.listSearches()) {
+      if (!search.active) continue;
+      for (const key of searchCities(search.filters)) cities.add(CITIES[key].yad2);
+    }
+    return [...cities];
+  }
+
+  #matchNew(listings, baselineSources, baselineIds = new Set()) {
     const alerts = [];
     const searches = this.store.listSearches().filter((s) => s.active);
     for (const search of searches) {
@@ -202,7 +220,7 @@ export class Scanner {
       for (const listing of listings) {
         const result = matchListing(listing, search.filters);
         if (!result.match || !this.store.addMatch(search.id, listing.id)) continue;
-        if (!search.notify || baselineSources.has(listing.source)) continue;
+        if (!search.notify || baselineSources.has(listing.source) || baselineIds.has(listing.id)) continue;
         // Same apartment already announced from another post/source.
         const duplicates = listing.fingerprint ? this.store.findByFingerprint(listing.fingerprint, listing.id) : [];
         if (this.store.wasNotified(search.id, duplicates) || announced.has(listing.fingerprint)) continue;

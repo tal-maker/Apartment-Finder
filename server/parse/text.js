@@ -1,6 +1,6 @@
 // Rule-based extraction of rental details from free Hebrew text (Facebook and
 // Telegram posts, Yad2 descriptions). Every field is null when the text doesn't say.
-import { findAreaByStreet, findNeighborhood, mentionsOtherCity, normalizeHebrew } from '../neighborhoods.js';
+import { CITIES, locateText, normalizeHebrew } from '../neighborhoods.js';
 
 const NEG = '(?:ללא|בלי|אין|לא כולל|לא כוללת|אין אפשרות ל|ללא אפשרות ל)';
 
@@ -195,8 +195,7 @@ export function extractPhone(text) {
 export function parseRentalText(text, { reference = new Date() } = {}) {
   const raw = String(text ?? '');
   const t = raw.replace(/‏|‎/g, '');
-  const otherCity = mentionsOtherCity(t);
-  const location = findNeighborhood(t) ?? (otherCity ? null : findAreaByStreet(t));
+  const location = locateText(t);
   const { street, houseNumber } = extractStreet(t);
   const price = extractPrice(t);
   const rooms = extractRooms(t);
@@ -211,7 +210,7 @@ export function parseRentalText(text, { reference = new Date() } = {}) {
     floor: extractFloor(t),
     neighborhood: location?.neighborhood ?? null,
     area: location?.area ?? null,
-    city: location ? 'תל אביב יפו' : otherCity ? 'other' : null,
+    city: location?.city === 'other' ? 'other' : location ? CITIES[location.city].name : null,
     street,
     houseNumber,
     entryDate: extractEntryDate(t, reference),

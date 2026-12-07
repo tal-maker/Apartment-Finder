@@ -52,11 +52,14 @@ const fmtDate = (d) => {
 };
 const escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// "תל אביב" / "רמת גן" for a title or map search; nothing for another city.
+const cityLabel = (listing) => (listing.city === 'other' ? null : listing.city === 'רמת גן' || listing.area === 'ramat_gan' ? 'רמת גן' : 'תל אביב');
+
 export function mapsUrl(listing) {
   if (listing.lat != null && listing.lng != null && listing.geoPrecision === 'exact') {
     return `https://maps.google.com/?q=${listing.lat},${listing.lng}`;
   }
-  const address = [listing.street, listing.houseNumber, 'תל אביב'].filter(Boolean).join(' ');
+  const address = [listing.street, listing.houseNumber, cityLabel(listing)].filter(Boolean).join(' ');
   return `https://maps.google.com/?q=${encodeURIComponent(address)}`;
 }
 
@@ -79,7 +82,7 @@ export function formatListingMessage(listing, { searchName, unknown = [] } = {})
 
   const rooms = listing.rooms == null ? 'דירה' : listing.rooms === 1 ? 'חדר אחד' : `${listing.rooms} חדרים`;
   const kind = listing.kind && listing.kind !== 'rent' ? ` (${KIND_LABELS[listing.kind]})` : '';
-  const place = [listing.neighborhood ?? (listing.area ? areaName(listing.area) : null), listing.city === 'other' ? null : 'תל אביב']
+  const place = [listing.neighborhood ?? (listing.area ? areaName(listing.area) : null), cityLabel(listing)]
     .filter(Boolean)
     .join(', ');
   const title = `${rooms}${kind}${place ? ` · ${place}` : ''}`;

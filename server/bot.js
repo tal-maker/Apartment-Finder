@@ -60,10 +60,10 @@ export function createBot({ store, scanner, call = telegram, log = console, now 
     switch (s.step) {
       case 'areas':
         return [
-          `<b>1/${STEPS} 📍 באילו אזורים בתל אביב לחפש?</b>\nאפשר לבחור כמה אזורים, ואז ✔️ המשך.`,
+          `<b>1/${STEPS} 📍 באילו אזורים לחפש?</b>\nתל אביב (ורמת גן בסוף הרשימה). אפשר לבחור כמה אזורים, ואז ✔️ המשך.`,
           [
             ...rows(AREAS.map((a) => btn(`${f.areas.includes(a.id) ? '✅ ' : ''}${a.name}`, `a:${a.id}`)), 2),
-            [btn('🌍 כל העיר', 'a:*'), btn('✔️ המשך', 'next')],
+            [btn('🌍 כל תל אביב', 'a:*'), btn('✔️ המשך', 'next')],
           ],
         ];
       case 'refine':
@@ -244,7 +244,7 @@ export function createBot({ store, scanner, call = telegram, log = console, now 
   async function save(chatId, s) {
     sessions.delete(String(chatId));
     const filters = normalizeFilters(s.filters);
-    const where = [...filters.areas.map(areaName), ...filters.neighborhoods].slice(0, 2).join(', ') || 'כל העיר';
+    const where = [...filters.areas.map(areaName), ...filters.neighborhoods].slice(0, 2).join(', ') || 'כל תל אביב';
     const title = [where, filters.priceMax && `עד ${fmt(filters.priceMax)}`, filters.roomsMin && `${filters.roomsMin}+ חד׳`].filter(Boolean).join(' · ');
     const search = store.createSearch({ name: s.name ? `${s.name}: ${title}` : title, filters, owner: s.key });
     scanner?.backfill(search);

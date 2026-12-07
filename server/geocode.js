@@ -5,7 +5,7 @@
 import { config } from './config.js';
 import { CENTROIDS, areaCentroid } from './neighborhoods.js';
 
-// Tel Aviv-Yafo, with some margin.
+// Tel Aviv-Yafo and Ramat Gan, with some margin.
 const BOUNDS = { south: 32.02, north: 32.15, west: 34.73, east: 34.86 };
 export const inTelAviv = (lat, lng) => lat >= BOUNDS.south && lat <= BOUNDS.north && lng >= BOUNDS.west && lng <= BOUNDS.east;
 
@@ -19,7 +19,8 @@ export function approximateLocation(listing) {
 
 export function geocodeQuery(listing) {
   if (!listing.street || listing.city === 'other') return null;
-  return `${listing.street}${listing.houseNumber ? ` ${listing.houseNumber}` : ''}, תל אביב-יפו, ישראל`;
+  const city = listing.city === 'רמת גן' ? 'רמת גן' : 'תל אביב-יפו';
+  return `${listing.street}${listing.houseNumber ? ` ${listing.houseNumber}` : ''}, ${city}, ישראל`;
 }
 
 export function createGeocoder({ store, fetchImpl = (...args) => fetch(...args), enabled = config.geocode.enabled, delayMs = 1100, log = console }) {

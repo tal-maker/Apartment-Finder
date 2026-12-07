@@ -128,6 +128,10 @@ export class Store {
     return Boolean(this.db.prepare('SELECT 1 FROM listings WHERE id = ?').get(id));
   }
 
+  countBySourceAndCity(source, city) {
+    return this.db.prepare('SELECT COUNT(*) AS n FROM listings WHERE source = ? AND city = ?').get(source, city).n;
+  }
+
   countBySource(source) {
     return this.db.prepare('SELECT COUNT(*) AS n FROM listings WHERE source = ?').get(source).n;
   }

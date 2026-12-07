@@ -44,8 +44,8 @@ const SYSTEM = `You extract structured data from Hebrew (sometimes English) apar
 Return null for anything the post does not state; never guess.
 - kind: "rent" for a whole apartment offered for long-term rent; "roommate" for a room in a shared apartment or a request for a roommate; "sublet" for short-term; "seeking" when the author is looking for an apartment; "sale" for sales; "other" otherwise.
 - price: monthly rent in ILS for the whole offer (e.g. "6.5k" = 6500).
-- neighborhood: if the location is in Tel Aviv-Yafo, pick the closest name from this list: ${NEIGHBORHOOD_NAMES}. Otherwise give the place as written.
-- isTelAviv: false when the apartment is clearly in another city (Ramat Gan, Givatayim, Bat Yam...).
+- neighborhood: if the location is in Tel Aviv-Yafo or Ramat Gan, pick the closest name from this list: ${NEIGHBORHOOD_NAMES}. Otherwise give the place as written.
+- isTelAviv: false when the apartment is clearly in a city other than Tel Aviv-Yafo and Ramat Gan (Givatayim, Bat Yam...).
 - entryDate: "immediate" for immediate entry, otherwise an ISO date (YYYY-MM-DD) relative to the post date.
 - mamad: has a ממ"ד / protected room in the apartment. shelter: the building has a shelter (מקלט). aircon: has air conditioning. broker: true if offered through a broker/agency (תיווך), false if explicitly without a broker or directly from the owner.`;
 

@@ -3,7 +3,7 @@
 // objects that look like listings, so small changes in nesting don't break it.
 import { config } from '../config.js';
 import { USER_AGENT, acquireContext } from '../browser.js';
-import { findNeighborhood } from '../neighborhoods.js';
+import { CITIES, findNeighborhood } from '../neighborhoods.js';
 import { parseRentalText } from '../parse/text.js';
 
 export class BlockedError extends Error {}
@@ -16,9 +16,9 @@ const CONDITION_BY_TEXT = [
   [/דרוש שיפוץ/, 'needs_renovation'],
 ];
 
-export function searchUrl(page = 1) {
+export function searchUrl(page = 1, city = config.yad2.city) {
   const url = new URL('/realestate/rent', config.yad2.baseUrl);
-  url.searchParams.set('city', config.yad2.city);
+  url.searchParams.set('city', city);
   if (page > 1) url.searchParams.set('page', String(page));
   return url.toString();
 }
@@ -89,7 +89,10 @@ export function normalizeFeedItem(item) {
   const details = item.additionalDetails ?? {};
   const meta = item.metaData ?? {};
   const neighborhoodText = text(address.neighborhood);
-  const location = findNeighborhood(neighborhoodText ?? '') ?? findNeighborhood(text(address.area) ?? '');
+  const cityKey = /רמת.?גן/.test(text(address.city) ?? '') ? 'rg' : 'tlv';
+  const location =
+    findNeighborhood(neighborhoodText ?? '', { city: cityKey }) ??
+    (cityKey === 'rg' ? { neighborhood: null, area: 'ramat_gan' } : findNeighborhood(text(address.area) ?? '', { city: 'tlv' }));
   const tags = (item.tags ?? []).map((t) => text(t)).filter(Boolean).join(' · ');
   const tagFlags = tags ? parseRentalText(tags) : {};
   const conditionId = details.propertyCondition?.id ?? details.propertyCondition;
@@ -111,7 +114,7 @@ export function normalizeFeedItem(item) {
     floor: address.house?.floor ?? null,
     neighborhood: location?.neighborhood ?? neighborhoodText,
     area: location?.area ?? null,
-    city: text(address.city) ?? 'תל אביב יפו',
+    city: CITIES[cityKey].name,
     street,
     houseNumber,
     entryDate: null,
@@ -143,7 +146,9 @@ function coordinates(lat, lng) {
 function normalizeLegacyItem(item) {
   const token = item.link_token || item.id;
   const neighborhoodText = item.neighborhood || null;
-  const location = findNeighborhood(neighborhoodText ?? item.row_2 ?? '');
+  const cityKey = /רמת.?גן/.test(`${item.city ?? ''} ${item.row_2 ?? ''}`) ? 'rg' : 'tlv';
+  const location =
+    findNeighborhood(neighborhoodText ?? item.row_2 ?? '', { city: cityKey }) ?? (cityKey === 'rg' ? { neighborhood: null, area: 'ramat_gan' } : null);
   const desc = [item.row_1, item.row_2, item.row_3, item.title_1, item.title_2].filter(Boolean).join(' · ');
   const flags = parseRentalText(desc);
   const entry = item.date_of_entry;
@@ -161,7 +166,7 @@ function normalizeLegacyItem(item) {
     floor: num(item.Floor_text) ?? null,
     neighborhood: location?.neighborhood ?? neighborhoodText,
     area: location?.area ?? null,
-    city: item.city || 'תל אביב יפו',
+    city: CITIES[cityKey].name,
     street: item.street || null,
     houseNumber: num(item.address_home_number),
     entryDate: /מיידי/.test(entry ?? '') ? 'immediate' : parseDmy(entry),
@@ -295,21 +300,24 @@ function createFetcher() {
   };
 }
 
-export async function fetchYad2({ isKnown = () => false } = {}) {
+// cities: Yad2 city codes to scan (5000 Tel Aviv-Yafo, 8600 Ramat Gan).
+export async function fetchYad2({ isKnown = () => false, cities = [config.yad2.city] } = {}) {
   const fetcher = createFetcher();
   try {
-    return await scanYad2(fetcher, isKnown);
+    return await scanYad2(fetcher, isKnown, cities);
   } finally {
     await fetcher.close();
   }
 }
 
-async function scanYad2(fetcher, isKnown) {
+async function scanYad2(fetcher, isKnown, cities) {
   const listings = new Map();
-  for (let page = 1; page <= config.yad2.pages; page++) {
-    const html = await fetcher.html(searchUrl(page));
-    for (const listing of parseSearchPage(html)) listings.set(listing.id, listing);
-    if (page < config.yad2.pages) await sleep(1500 + Math.random() * 1500);
+  for (const city of cities) {
+    for (let page = 1; page <= config.yad2.pages; page++) {
+      const html = await fetcher.html(searchUrl(page, city));
+      for (const listing of parseSearchPage(html)) listings.set(listing.id, listing);
+      await sleep(1500 + Math.random() * 1500);
+    }
   }
   // Item pages only for listings we haven't seen, to keep the request count low.
   let details = 0;

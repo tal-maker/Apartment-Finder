@@ -96,6 +96,7 @@ label.block { display: block; margin: 8px 0; }
 .filter-form summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .areas { display: grid; gap: 4px; margin-top: 6px; }
 .area { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.city-heading { font-weight: 700; margin: 10px 0 2px; padding-top: 8px; border-top: 1px dashed var(--border); }
 .area-label { font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 .hoods { font-size: 0.88rem; }
 .hoods summary { font-weight: 400; color: var(--muted); cursor: pointer; }

@@ -4,7 +4,7 @@
 // JSON-LD); otherwise each result card's text goes through the Hebrew text parser.
 import { acquireContext } from '../browser.js';
 import { config } from '../config.js';
-import { findAreaByStreet, findNeighborhood, mentionsOtherCity } from '../neighborhoods.js';
+import { CITIES, findAreaByStreet, findNeighborhood, mentionsOtherCity } from '../neighborhoods.js';
 import { parseRentalText } from '../parse/text.js';
 
 export const SITES = {
@@ -145,12 +145,19 @@ export function normalizeEmbedded(siteKey, o) {
   const description = firstString(o.description, o.text, o.comments) ?? '';
   const parsed = parseRentalText(`${address.text}\n${description}`);
   // A stated city wins: "ביאליק, רמת גן" is not the Tel Aviv street.
-  const statesTelAviv = /תל.?אביב|tel.?aviv/i.test(`${address.city ?? ''} ${address.text}`);
-  const otherCity = (address.city && !statesTelAviv) || (!statesTelAviv && mentionsOtherCity(address.text));
+  const cityText = `${address.city ?? ''} ${address.text}`;
+  const statesTelAviv = /תל.?אביב|tel.?aviv/i.test(cityText);
+  const statesRamatGan = /רמת.?גן|ramat.?gan/i.test(cityText);
+  const otherCity = !statesTelAviv && !statesRamatGan && (Boolean(address.city) || mentionsOtherCity(address.text));
+  const cityKey = statesRamatGan && !statesTelAviv ? 'rg' : 'tlv';
   const location = otherCity
     ? null
-    : findNeighborhood(address.neighborhood ?? '') ?? findNeighborhood(address.text) ?? findAreaByStreet(`${address.street ?? ''} ${address.houseNumber ?? ''}`);
-  const telAviv = !otherCity && (statesTelAviv || Boolean(location));
+    : cityKey === 'rg'
+      ? findNeighborhood(`${address.neighborhood ?? ''} ${address.text}`, { city: 'rg' }) ?? { neighborhood: null, area: 'ramat_gan' }
+      : findNeighborhood(address.neighborhood ?? '', { city: 'tlv' }) ??
+        findNeighborhood(address.text, { city: 'tlv' }) ??
+        findAreaByStreet(`${address.street ?? ''} ${address.houseNumber ?? ''}`);
+  const known = !otherCity && (statesTelAviv || statesRamatGan || Boolean(location));
   const url = typeof o.url === 'string' && o.url.startsWith('http') ? o.url : site.itemUrl(id);
   const broker =
     o.poc?.type != null ? o.poc.type !== 'private' : typeof o.isAgent === 'boolean' ? o.isAgent : o.adType ? o.adType !== 'private' : parsed.broker;
@@ -169,7 +176,7 @@ export function normalizeEmbedded(siteKey, o) {
     floor: Number.isFinite(Number(o.floor)) && o.floor !== null && o.floor !== '' ? Number(o.floor) : parsed.floor,
     neighborhood: location?.neighborhood ?? (otherCity ? null : address.neighborhood ?? parsed.neighborhood),
     area: location?.area ?? (otherCity ? null : parsed.area),
-    city: otherCity ? 'other' : telAviv ? 'תל אביב יפו' : parsed.city,
+    city: otherCity ? 'other' : known ? CITIES[cityKey].name : parsed.city,
     street: address.street ?? parsed.street,
     houseNumber: address.houseNumber ?? parsed.houseNumber,
     entryDate: firstString(o.entryDate, o.dateOfEntry)?.slice(0, 10) ?? parsed.entryDate,

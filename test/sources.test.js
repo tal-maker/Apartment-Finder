@@ -88,7 +88,9 @@ test('madlan-style embedded listings', async () => {
   assert.equal(b.broker, false);
   assert.equal(b.floor, 0);
   assert.equal(b.area, 'south');
-  assert.equal(c.city, 'other');
+  // ביאליק 40, רמת גן: Ramat Gan, not the Tel Aviv street of the same name.
+  assert.equal(c.city, 'רמת גן');
+  assert.equal(c.area, 'ramat_gan');
 });
 
 test('table cells give rooms and address', async () => {

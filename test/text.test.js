@@ -101,7 +101,8 @@ test('bare thousands-formatted price and street-only location', () => {
   assert.equal(r.city, 'תל אביב יפו');
   assert.equal(parse('דירה ברחוב ויטל 3 חדרים 6,500').area, 'south');
   assert.equal(parse('3 חדרים בבלפור, פיקדון 20,000').price, null);
-  assert.equal(parse('2 חדרים ברמת גן ברחוב ביאליק 5,000 ₪').city, 'other');
+  assert.equal(parse('2 חדרים ברמת גן ברחוב ביאליק 5,000 ₪').area, 'ramat_gan');
+  assert.equal(parse('2 חדרים בגבעתיים ברחוב כצנלסון 5,000 ₪').city, 'other');
   assert.equal(parse('דירה בשבזי, נווה צדק 9,000 ש"ח').neighborhood, 'נווה צדק');
 });
 
@@ -114,4 +115,16 @@ test('long streets are placed by house number', () => {
   assert.equal(parse('דירה בארלוזורוב 150, 3 חדרים 9,000 ₪').area, 'new_north');
   assert.equal(parse('דירה באבן גבירול 160 3 חדרים 9,500 ₪').area, 'new_north');
   assert.equal(parse('דירה באבן גבירול 100 3 חדרים 9,500 ₪').area, null);
+});
+
+test('Ramat Gan posts', () => {
+  const a = parse('דירת 3 חדרים ברמת חן, 7,500 ₪');
+  assert.deepEqual([a.city, a.area, a.neighborhood], ['רמת גן', 'ramat_gan', 'רמת חן']);
+  const b = parse('ר"ג, מרכז העיר, 3 חדרים 6,800 ש"ח');
+  assert.deepEqual([b.city, b.neighborhood], ['רמת גן', 'מרכז רמת גן']);
+  // Tel Aviv near the border stays Tel Aviv.
+  const c = parse('יד אליהו, גבול ר"ג, 2 חדרים 6,000 ₪');
+  assert.deepEqual([c.city, c.area], ['תל אביב יפו', 'east']);
+  // "מרכז העיר" without Ramat Gan is Tel Aviv's.
+  assert.equal(parse('דירה במרכז העיר 6,000 ₪').area, 'center');
 });

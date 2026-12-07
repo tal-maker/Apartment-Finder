@@ -98,7 +98,44 @@ export const AREAS = [
       { name: 'רביבים', aliases: ['רביבים'] },
     ],
   },
+  {
+    id: 'ramat_gan',
+    city: 'rg',
+    name: 'רמת גן',
+    // cityAliases are only used when the text already says it's Ramat Gan (they also
+    // name places in Tel Aviv, or are plain words).
+    neighborhoods: [
+      { name: 'מרכז רמת גן', aliases: ['מרכז רמת גן'], cityAliases: ['מרכז העיר', 'לב העיר', 'מרכז'] },
+      { name: 'הבורסה', aliases: ['הבורסה', 'מתחם הבורסה', 'בורסת היהלומים'] },
+      { name: 'נחלת גנים', aliases: ['נחלת גנים'] },
+      { name: 'הראשונים', aliases: ['שכונת הראשונים'], cityAliases: ['הראשונים'] },
+      { name: 'תל בנימין', aliases: ['תל בנימין'] },
+      { name: 'קריית בורוכוב', aliases: ['קריית בורוכוב', 'קרית בורוכוב'] },
+      { name: 'שיכון ותיקים', aliases: ['שיכון ותיקים'], cityAliases: ['ותיקים'] },
+      { name: 'רמת חן', aliases: ['רמת חן'] },
+      { name: 'קריית קריניצי', aliases: ['קריית קריניצי', 'קרית קריניצי'] },
+      { name: 'חרוזים', aliases: ['שכונת חרוזים'], cityAliases: ['חרוזים'] },
+      { name: 'הלל', aliases: ['שכונת הלל'], cityAliases: ['הלל'] },
+      { name: 'רמת עמידר', aliases: ['רמת עמידר'] },
+      { name: 'רמת יצחק', aliases: ['רמת יצחק'] },
+      { name: 'נווה יהושע', aliases: ['נווה יהושע', 'נוה יהושע'] },
+      { name: 'מרום נווה', aliases: ['מרום נווה'] },
+      { name: 'רמת אפעל', aliases: ['רמת אפעל'] },
+    ],
+  },
 ];
+
+// Areas without a city are in Tel Aviv-Yafo.
+for (const area of AREAS) area.city ??= 'tlv';
+
+// `name` is what listings store in their city field.
+export const CITIES = {
+  tlv: { name: 'תל אביב יפו', short: 'תל אביב', yad2: '5000' },
+  rg: { name: 'רמת גן', short: 'רמת גן', yad2: '8600' },
+};
+export const cityOfArea = (areaId) => AREAS.find((a) => a.id === areaId)?.city ?? null;
+export const cityKeyOf = (cityName) => Object.keys(CITIES).find((key) => CITIES[key].name === cityName) ?? null;
+
 
 // Streets that lie (almost) entirely inside one area, for posts that name the street
 // but not the neighborhood ("3 חדרים בבזל"). Long streets that cross several areas
@@ -136,6 +173,12 @@ export const CENTROIDS = {
   'רמת החייל': [32.1100, 34.8380], 'הדר יוסף': [32.1030, 34.8280], 'צהלה': [32.1110, 34.8250],
   'שיכון דן': [32.1020, 34.8180], 'נווה שרת': [32.1170, 34.8300], 'קריית שאול': [32.1160, 34.8330],
   'רביבים': [32.0990, 34.8250],
+  'מרכז רמת גן': [32.0823, 34.8143], 'הבורסה': [32.0835, 34.8020], 'נחלת גנים': [32.0790, 34.8175],
+  'הראשונים': [32.0805, 34.8120], 'תל בנימין': [32.0870, 34.8130], 'קריית בורוכוב': [32.0760, 34.8130],
+  'שיכון ותיקים': [32.0860, 34.8200], 'רמת חן': [32.0905, 34.8235], 'קריית קריניצי': [32.0995, 34.8170],
+  'חרוזים': [32.0950, 34.8240], 'הלל': [32.0780, 34.8070], 'רמת עמידר': [32.0750, 34.8350],
+  'רמת יצחק': [32.0785, 34.8280], 'נווה יהושע': [32.0705, 34.8290], 'מרום נווה': [32.0650, 34.8250],
+  'רמת אפעל': [32.0680, 34.8380],
 };
 
 export function areaCentroid(areaId) {
@@ -146,7 +189,7 @@ export function areaCentroid(areaId) {
 }
 
 export const OTHER_CITIES = [
-  'רמת גן', 'גבעתיים', 'בת ים', 'חולון', 'בני ברק', 'הרצליה', 'רמת השרון', 'פתח תקווה', 'פתח תקוה',
+  'גבעתיים', 'בת ים', 'חולון', 'בני ברק', 'הרצליה', 'רמת השרון', 'פתח תקווה', 'פתח תקוה',
   'ראשון לציון', 'ירושלים', 'חיפה', 'קריית אונו', 'קרית אונו', 'אור יהודה', 'גבעת שמואל', 'רעננה', 'כפר סבא',
 ];
 
@@ -160,9 +203,10 @@ export function normalizeHebrew(text) {
 }
 
 const INDEX = AREAS.flatMap((area) =>
-  area.neighborhoods.flatMap((n) =>
-    n.aliases.map((alias) => ({ alias: normalizeHebrew(alias), neighborhood: n.name, area: area.id })),
-  ),
+  area.neighborhoods.flatMap((n) => [
+    ...n.aliases.map((alias) => ({ alias: normalizeHebrew(alias), neighborhood: n.name, area: area.id, city: area.city, cityOnly: false })),
+    ...(n.cityAliases ?? []).map((alias) => ({ alias: normalizeHebrew(alias), neighborhood: n.name, area: area.id, city: area.city, cityOnly: true })),
+  ]),
 ).sort((a, b) => b.alias.length - a.alias.length);
 
 // Matches only on word boundaries; a leading ב/ל/מ/ה/ו prefix is allowed ("בפלורנטין").
@@ -175,12 +219,40 @@ function containsAlias(normalized, alias) {
   return false;
 }
 
-export function findNeighborhood(text) {
+// With `city` ('tlv' / 'rg'), only that city's neighborhoods, including names that
+// are ambiguous elsewhere. Without it, Tel Aviv first, then Ramat Gan's unambiguous names.
+export function findNeighborhood(text, { city } = {}) {
   const normalized = normalizeHebrew(text);
-  for (const entry of INDEX) {
-    if (containsAlias(normalized, entry.alias)) return { neighborhood: entry.neighborhood, area: entry.area };
+  const passes = city ? [(e) => e.city === city] : [(e) => e.city === 'tlv' && !e.cityOnly, (e) => e.city !== 'tlv' && !e.cityOnly];
+  for (const wanted of passes) {
+    for (const entry of INDEX) {
+      if (wanted(entry) && containsAlias(normalized, entry.alias)) return { neighborhood: entry.neighborhood, area: entry.area };
+    }
   }
   return null;
+}
+
+export function mentionsRamatGan(text) {
+  const normalized = normalizeHebrew(text);
+  return containsAlias(normalized, 'רמת גן') || containsAlias(normalized, 'רג') || /ramat.?gan/i.test(String(text));
+}
+
+// Where a free-text post is: { neighborhood, area, city } with city 'tlv' or 'rg',
+// { city: 'other' } for another city, or null when it doesn't say.
+export function locateText(text) {
+  const rgNeighborhood = findNeighborhood(text, { city: 'rg' });
+  const rgUnambiguous = INDEX.some((e) => e.city === 'rg' && !e.cityOnly && containsAlias(normalizeHebrew(text), e.alias));
+  const tlv = findNeighborhood(text, { city: 'tlv' });
+  // "יד אליהו, גבול ר"ג" is Tel Aviv; "רמת גן ליד הבורסה", "ר"ג, מרכז העיר" or
+  // "דירה ברמת חן" is Ramat Gan.
+  const saysRamatGan = mentionsRamatGan(text);
+  if (rgUnambiguous || (saysRamatGan && (!tlv || rgNeighborhood))) {
+    return { ...(rgNeighborhood ?? { neighborhood: null, area: 'ramat_gan' }), city: 'rg' };
+  }
+  if (tlv) return { ...tlv, city: 'tlv' };
+  if (mentionsOtherCity(text)) return { city: 'other' };
+  const street = findAreaByStreet(text);
+  return street ? { ...street, city: 'tlv' } : null;
 }
 
 // Long streets that cross areas: the house number decides. Each entry is

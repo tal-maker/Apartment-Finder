@@ -7,6 +7,7 @@ const KIND_LABELS = { rent: 'דירה להשכרה', roommate: 'שותפים', s
 const SOURCE_LABELS = { yad2: 'יד2', madlan: 'מדלן', komo: 'קומו', homeless: 'הומלס', facebook: 'פייסבוק', telegram: 'טלגרם' };
 const SOURCE_COLORS = { yad2: '#e8590c', madlan: '#7048e8', komo: '#2f9e44', homeless: '#c2255c', facebook: '#1877f2', telegram: '#229ed9' };
 const VIEW_KEY = 'apartment-finder:view';
+const CITY_LABELS = { tlv: 'תל אביב', rg: 'רמת גן' };
 const PROVIDER_LABELS = { telegram: 'בוט טלגרם', callmebot: 'וואטסאפ · CallMeBot', twilio: 'וואטסאפ · Twilio', meta: 'וואטסאפ · Meta', console: 'הדפסה ללוג' };
 const UNKNOWN_LABELS = { ...FEATURE_LABELS, price: 'מחיר', rooms: 'חדרים', area: 'מיקום', size: 'גודל', floor: 'קומה', condition: 'מצב', entryDate: 'כניסה', broker: 'תיווך' };
 const STORAGE_KEY = 'apartment-finder:filters';
@@ -63,7 +64,8 @@ function renderFilterForm(root, filters = {}) {
       <div class="areas">
         ${meta.areas
           .map(
-            (area) => `
+            (area, i) => `
+          ${area.city !== (meta.areas[i - 1]?.city ?? 'tlv') ? `<div class="city-heading">${esc(CITY_LABELS[area.city] ?? area.city)}</div>` : ''}
           <div class="area">
             <label class="area-label"><input type="checkbox" name="areas" value="${area.id}" ${checked(f.areas, area.id)}> ${esc(area.name)}</label>
             <details class="hoods"><summary>שכונות</summary>
@@ -75,7 +77,7 @@ function renderFilterForm(root, filters = {}) {
           )
           .join('')}
       </div>
-      <p class="hint">בלי סימון = כל העיר. סימון אזור כולל את כל השכונות שבו.</p>
+      <p class="hint">בלי סימון = כל תל אביב. סימון אזור כולל את כל השכונות שבו.</p>
       <label class="inline"><input type="checkbox" name="includeUnknownLocation" ${f.includeUnknownLocation ? 'checked' : ''}> כולל מודעות שהמיקום שלהן לא זוהה</label>
     </details>
 
@@ -183,7 +185,8 @@ function mapsHref(l) {
   const place = l.street
     ? [l.street, l.houseNumber].filter(Boolean).join(' ')
     : l.neighborhood ?? meta.areas.find((a) => a.id === l.area)?.name;
-  return place ? `https://maps.google.com/?q=${encodeURIComponent(`${place} תל אביב`)}` : null;
+  const city = l.city === 'רמת גן' || l.area === 'ramat_gan' ? 'רמת גן' : 'תל אביב';
+  return place ? `https://maps.google.com/?q=${encodeURIComponent(`${place} ${city}`)}` : null;
 }
 
 function mapsButton(l) {
